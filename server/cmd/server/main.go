@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/JoseAmauriOP/rastro/server/internal/config"
+	"github.com/JoseAmauriOP/rastro/server/internal/db"
 	"github.com/JoseAmauriOP/rastro/server/internal/httpserver"
 )
 
@@ -35,9 +36,19 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	conn, err := db.Open(ctx, cfg.DB.URL())
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err := conn.Close(); err != nil {
+			logger.Error("close database", "error", err)
+		}
+	}()
+
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Port),
-		Handler:           httpserver.New(logger),
+		Handler:           httpserver.New(logger, conn),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
